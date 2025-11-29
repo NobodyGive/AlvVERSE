@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Level Template - ALvVERSE</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .level-container {
+            background: white;
+            border-radius: 20px;
+            padding: 3rem;
+            max-width: 800px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .game-area {
+            background: #f5f5f5;
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .score {
+            font-size: 2rem;
+            color: #667eea;
+            font-weight: bold;
+            text-align: center;
+            margin: 1rem 0;
+        }
+        
+        .message {
+            text-align: center;
+            font-size: 1.2rem;
+            color: #666;
+            margin: 1rem 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="level-container">
+        <h1>Level 1: Getting Started</h1>
+        
+        <div class="game-area">
+            <p class="message" id="message">Complete the challenge to earn points!</p>
+            <div class="score" id="score">Score: 0</div>
+            <button id="completeBtn" onclick="completeLevel()">Complete Level</button>
+        </div>
+        
+        <button onclick="goBackToMap()">Back to Map</button>
+    </div>
+
+    <!-- Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Supabase Config -->
+    <script>
+        const SUPABASE_URL = 'https://okumswphgekymmgqbxwf.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdW1zd3BoZ2VreW1tZ3FieHdmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQyNTQ3MjksImV4cCI6MjA3OTgzMDcyOX0.mmKJB7UPuJtChIFBYlDFMHLp9LnmfygZ64FgGEui_Pc';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    </script>
+    
+    <!-- Level Logic -->
+    <script>
+        const LEVEL_ID = 'level_1'; // Change this for each level
+        let currentScore = 0;
+        
+        // Check authentication
+        async function checkAuth() {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                alert('Please login first!');
+                window.location.href = '/login.html';
+                return false;
+            }
+            return true;
+        }
+        
+        // Save level completion to Supabase
+        async function saveLevelCompletion(levelId, score) {
+            const { data: { session } } = await supabase.auth.getSession();
+            
+            if (!session) {
+                console.error('User not authenticated');
+                return { success: false };
+            }
+            
+            const userId = session.user.id;
+            
+            try {
+                // Save score
+                const { data, error } = await supabase
+                    .from('scores')
+                    .insert([{
+                        user_id: userId,
+                        level_id: levelId,
+                        score: score,
+                        recorded_at: new Date().toISOString()
+                    }])
+                    .select();
+                
+                if (error) throw error;
+                
+                // Save telemetry (optional - add your game metrics here)
+                await supabase
+                    .from('telemetry_sessions')
+                    .insert([{
+                        user_id: userId,
+                        session_id: `session_${Date.now()}`,
+                        level_id: levelId,
+                        total_questions: 5,
+                        wrong_answers: 0,
+                        scene_runs: 1,
+                        time_zone_3d: 0,
+                        time_training_2d: 30.5,
+                        timestamp_start: new Date().toISOString(),
+                        timestamp_end: new Date().toISOString(),
+                        hint_used: false,
+                        final_score: score
+                    }]);
+                
+                // Mark as completed in localStorage
+                localStorage.setItem(`${levelId}Completed`, 'true');
+                
+                return { success: true, data };
+            } catch (error) {
+                console.error('Error saving level:', error);
+                return { success: false, error: error.message };
+            }
+        }
+        
+        // Complete level function
+        async function completeLevel() {
+            const btn = document.getElementById('completeBtn');
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+            
+            // Simulate game completion
+            currentScore = 1000; // Your game logic here
+            document.getElementById('score').textContent = `Score: ${currentScore}`;
+            
+            // Save to Supabase
+            const result = await saveLevelCompletion(LEVEL_ID, currentScore);
+            
+            if (result.success) {
+                document.getElementById('message').textContent = '🎉 Level Complete! Score saved!';
+                btn.textContent = 'Level Completed!';
+                
+                // Redirect back to map after 2 seconds
+                setTimeout(() => {
+                    goBackToMap();
+                }, 2000);
+            } else {
+                document.getElementById('message').textContent = '❌ Error saving score. Try again.';
+                btn.disabled = false;
+                btn.textContent = 'Complete Level';
+            }
+        }
+        
+        // Go back to level map
+        function goBackToMap() {
+            window.location.href = '/LevelMap/dist/index.html';
+        }
+        
+        // Check auth on load
+        window.addEventListener('DOMContentLoaded', checkAuth);
+    </script>
+</body>
+</html>
+

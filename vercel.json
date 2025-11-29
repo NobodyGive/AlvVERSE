@@ -1,0 +1,41 @@
+{
+  "rewrites": [
+    {
+      "source": "/LevelMap/(.*)",
+      "destination": "/LevelMap/dist/$1"
+    },
+    {
+      "source": "/LevelMap",
+      "destination": "/LevelMap/dist/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/unity-builds/(.*)",
+      "headers": [
+        {
+          "key": "Cross-Origin-Embedder-Policy",
+          "value": "require-corp"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/(.*\\.wasm)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        }
+      ]
+    }
+  ]
+}
+
